@@ -59,7 +59,7 @@ uv run smartled.py color ff8800      # exact values; "smartled.py -h" lists the 
 ## Documentation
 
 * [Bluetooth protocol](docs/PROTOCOL.md): the 20-byte packet, the effects and what was tested.
-* [Hardware](docs/HARDWARE.md): photos of the inside, the parts, and the receiver for the original RF remote.
+* [Hardware](docs/HARDWARE.md): photos of the inside, the parts, and the original 433 MHz remote.
 * [mysmartled-ha](https://github.com/chalimov/mysmartled-ha): another project, for Home Assistant.
 
 This project is not affiliated with the manufacturer.

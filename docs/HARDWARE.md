@@ -38,18 +38,32 @@ Marked `QJ-32WRGBW-V1.3`.
 <img src="images/rf-receiver.jpg" width="560" alt="SYN470R receiver chip on the upright board">
 
 The chip is a Synoxo **SYN470R**, a receive-only part for simple on/off-keyed remotes at 300-450 MHz
-([datasheet](https://www.smarthomeanddomotica.altervista.org/datasheet/SYN470R.pdf)). The metal-can crystal beside it
-sets the frequency. It has not been read yet:
+([datasheet](https://www.smarthomeanddomotica.altervista.org/datasheet/SYN470R.pdf)). The original remote sends at 433.95 MHz, so
+the metal-can crystal beside the chip should read about 6.7458 MHz (not checked).
 
-| Crystal | Remote frequency |
-|---|---|
-| 6.7458 MHz | 433.92 MHz |
-| 4.8970 MHz | 315 MHz |
-
-* The remote's codes, and how it pairs, are unknown. Sellers list a 28-key RF remote for this model.
-* Sellers state 2.4 GHz for some similar lights. This receiver cannot do that.
 * If unrelated remotes switch the light, disconnecting the black wire (power unplugged) should shorten the receiver's
   range. Not tested. Bluetooth has its own antenna.
+
+## Original remote
+
+From the maker's FCC filing, ID **2A57H-QJ2022328**, May 2022. Its test report covers the remote of the 16 W QJ-L016 and
+lists QJ-L032 as a model with the same circuit and software. To read it, enter grantee code `2A57H` in the
+[FCC search](https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm).
+
+| | |
+|---|---|
+| Maker | Guangzhou Qijing Lighting Technology Co., Ltd. |
+| Frequency | 433.95 MHz, one channel, ASK (on/off keying) |
+| Battery | 3 V, CR2025 |
+| Signal | 24 pulses, each 0.4 ms or 1.2 ms, repeating every 49.2 ms |
+
+The pulses look like the common fixed-code format of EV1527 and PT2262 remotes (*inferred*). The code for each key is not
+known, nor whether the light accepts any remote of this type or only its own. The manual in the filing has no pairing step.
+
+Keys in that manual: on, off, speed/brightness/sensitivity up and down, red, green, blue, white, 12 more colors, 3- and
+7-color jump, 3- and 7-color fade, breathe, flash, music on, music off. Remotes sold with the 32 W light may differ.
+
+[AliExpress listing for the QJ-L032](https://www.aliexpress.us/item/3256804241283457.html) with an RF remote, seen December 2026.
 
 ## No infrared
 
