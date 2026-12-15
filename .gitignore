@@ -1,0 +1,7 @@
+# private or generated
+photos/
+smartled_state.json
+__pycache__/
+.wrangler/
+node_modules/
+.DS_Store

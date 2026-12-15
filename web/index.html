@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="description" content="Bluetooth remote for the QJ-L032 fiber-optic light engine. Runs entirely in your browser.">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<title>Fiber Light</title>
+<!-- Static one-page remote for the QJ-L032 fiber light over Web Bluetooth. No server, no tracking.
+     iPhone: open in Bluefy. Android, Mac, Windows: Chrome or Edge. Needs https or localhost. -->
+<style>
+:root{--bg:#0d0f14;--panel:#191c24;--key:#252934;--text:#eef0f5;--soft:#a3a9b8;--glow:#eef0f5}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text);font:16px/1.35 ui-rounded,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:440px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+
+#scene{position:relative;height:clamp(250px,42vh,380px);padding-top:env(safe-area-inset-top)}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%}
+#hub{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center}
+#power{width:76px;height:76px;border-radius:50%;background:var(--key);display:grid;place-items:center;transition:box-shadow .3s,color .3s;color:var(--soft)}
+#power[aria-pressed=true]{color:var(--glow);box-shadow:0 0 0 2px var(--glow),0 0 34px -4px var(--glow)}
+#connect{min-height:56px;padding:0 30px;border-radius:28px;background:var(--text);color:var(--bg);font-weight:650;font-size:17px}
+#connect:disabled{opacity:.6}
+#status{margin:14px 24px 0;min-height:1.35em;text-align:center;color:var(--soft);font-size:15px;text-wrap:balance}
+#leave{color:var(--text);text-decoration:underline;text-underline-offset:3px;padding:12px 8px;margin:-12px 0}
+
+fieldset{border:0;margin:14px 0 0;padding:20px 20px max(24px,env(safe-area-inset-bottom));min-width:0;flex:1;background:var(--panel);border-radius:28px 28px 0 0;display:grid;gap:22px;align-content:start;transition:opacity .3s}
+fieldset:disabled{opacity:.4}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border-radius:16px;padding:4px}
+.seg button{min-height:44px;border-radius:12px;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--key);color:var(--text);font-weight:600}
+
+label>span{display:flex;justify-content:space-between;margin-bottom:8px}
+output{color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;padding:0 4px;border-radius:22px;touch-action:pan-y;cursor:pointer;
+  background:linear-gradient(90deg,var(--glow) var(--p,50%),var(--bg) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0008}
+input[type=range]::-moz-range-thumb{width:36px;height:36px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0008}
+#hue{background:linear-gradient(90deg,#f33,#fd3 17%,#3e5 33%,#3df 50%,#45f 67%,#f4e 83%,#f33)}
+
+#colors{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:22px}
+#colors>*{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 1px #fff2}
+#colors [aria-pressed=true]{box-shadow:0 0 0 3px var(--panel),0 0 0 6px #fff}
+#custom{position:relative;overflow:hidden;background:conic-gradient(#f33,#fd3,#3e5,#3df,#45f,#f4e,#f33)}
+#custom:focus-within{outline:2px solid #fff;outline-offset:3px}
+#custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+#effects{display:grid;gap:22px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#list button{background:var(--key);border-radius:16px;padding:12px;min-height:72px;text-align:left;display:grid;gap:10px;align-content:space-between;font-size:15px;line-height:1.2}
+#list button[aria-pressed=true]{box-shadow:0 0 0 2px #fff}
+#list i{display:block;height:8px;border-radius:4px}
+#hint{margin:0;color:var(--soft);font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div id="scene">
+  <canvas id="art" aria-hidden="true"></canvas>
+  <div id="hub">
+    <button id="connect">Connect</button>
+    <button id="power" aria-label="Light" hidden><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  </div>
+</div>
+<p id="status"><span id="text" role="status"></span> <button id="leave" hidden>Disconnect</button></p>
+
+<fieldset id="controls" disabled>
+  <div class="seg" role="group" aria-label="Port"><button data-port="2">Left</button><button data-port="0">Both</button><button data-port="1">Right</button></div>
+  <label><span>Brightness <output id="brightOut"></output></span><input type="range" id="bright" min="1" max="100"></label>
+  <div class="seg" role="group" aria-label="What to show"><button data-tab="color">Color</button><button data-tab="effects">Effects</button><button data-tab="music">Music</button></div>
+  <div id="color">
+    <div id="colors"></div>
+    <label><span>Hue</span><input type="range" id="hue" min="0" max="359" value="200"></label>
+  </div>
+  <div id="effects">
+    <p id="hint">Pick a pattern. The light follows the music with its own microphone, so play it near the light.</p>
+    <label><span>Speed <output id="speedOut"></output></span><input type="range" id="speed" min="1" max="10"></label>
+    <label id="sensRow"><span>Sound sensitivity <output id="sensOut"></output></span><input type="range" id="sens" min="1" max="10"></label>
+    <div id="list"></div>
+  </div>
+</fieldset>
+
+<script>
+const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const NAME='YX_LED fiber light',uuid=n=>'0000'+n+'-0000-1000-8000-00805f9b34fb';
+const EFFECT=0,COLOR=1,SOUND=4;
+const COLORS={Red:[255,0,0,0],Orange:[255,60,0,0],Yellow:[255,160,0,0],Green:[0,255,0,0],Cyan:[0,255,255,0],Blue:[0,0,255,0],
+  Purple:[160,0,255,0],Magenta:[255,0,160,0],Pink:[255,40,100,0],'Warm white':[255,90,10,160],White:[0,0,0,255]};
+// name, kind, colors shown in the preview; the order is the light's own effect number
+const R=COLORS.Red,G=COLORS.Green,B=COLORS.Blue,Y=COLORS.Yellow,P=COLORS.Purple,C=COLORS.Cyan,W=COLORS.White,RGB=[R,G,B],SEVEN=[R,G,B,Y,P,C,W];
+const EFFECTS=[['Seven color fade','fade',SEVEN],['RGB fade','fade',RGB],['Seven color breathe','breathe',SEVEN],['RGB breathe','breathe',RGB],
+  ['Red and green fade','fade',[R,G]],['Red and blue fade','fade',[R,B]],['Green and blue fade','fade',[G,B]],['Seven color jump','jump',SEVEN],['RGB jump','jump',RGB],
+  ['Seven color flash','flash',SEVEN],['RGB flash','flash',RGB],['Red flash','flash',[R]],['Green flash','flash',[G]],['Blue flash','flash',[B]],['Yellow flash','flash',[Y]],
+  ['Purple flash','flash',[P]],['Cyan flash','flash',[C]],['White flash','flash',[W]],['Yellow and purple flash','jump',[Y,P]],['Purple and cyan flash','jump',[P,C]]];
+
+/* ---- state: one record per port; port = what the controls act on (0 both, 1 right, 2 left) ---- */
+const fresh=()=>({on:true,type:COLOR,fx:0,speed:5,rgbw:[0,0,0,255],bright:30,sens:8});
+let ports={1:fresh(),2:fresh()},port=0,tab='color';
+try{const s=JSON.parse(localStorage.fiberLight);if(s[1].rgbw&&s[2].rgbw)ports=s}catch{}
+const shown=()=>ports[port==2?2:1],tabOf=p=>p.type==COLOR?'color':p.type==SOUND?'music':'effects';
+
+/* ---- Bluetooth: every packet is 20 bytes and carries the complete state (see PROTOCOL.md) ---- */
+let device=null,channel=null,queue={},sending=false;
+function packet(p,n){const s=p.type==SOUND;
+  return new Uint8Array([0xA5,p.on?255:0,p.type,p.fx,p.speed,...p.rgbw,p.bright,s?255:0,s?p.fx:0,p.sens,0,1,0,1,1,n,0])}
+function edit(change,on=true){            // power always covers both ports: the light works that way
+  const was=ports[1].on;let t=port?[port]:[1,2];
+  for(const n of t)Object.assign(ports[n],JSON.parse(JSON.stringify(change)));
+  ports[1].on=ports[2].on=on;if(was!=on||queue[0])t=[1,2];
+  if(JSON.stringify(ports[1])==JSON.stringify(ports[2]))queue={0:packet(ports[1],0)};
+  else{delete queue[0];for(const n of t)queue[n]=packet(ports[n],n)}
+  try{localStorage.fiberLight=JSON.stringify(ports)}catch{}
+  draw();send()}
+async function send(){                    // newest packet per port, at most one every 100 ms
+  if(sending)return;sending=true;
+  try{for(let k;channel&&(k=Object.keys(queue)[0])!==undefined;){const d=queue[k];delete queue[k];
+    await(channel.writeValueWithoutResponse?channel.writeValueWithoutResponse(d):channel.writeValue(d));await sleep(100)}}
+  catch(e){say('The light didn’t get that: '+e.message)}finally{sending=false}}
+const say=t=>$('text').textContent=t;
+function link(c){channel=c;$('controls').disabled=!c;$('connect').hidden=!!c;$('power').hidden=$('leave').hidden=!c;if(c)say('Connected.')}
+async function join(){const s=await(await device.gatt.connect()).getPrimaryService(uuid('ffb0')),c=await s.getCharacteristic(uuid('ffb1'));queue={};link(c)}
+let joining=false;
+async function retry(times,wait){for(let i=1;;i++)try{return await join()}catch(e){if(i==times)throw e;await sleep(wait*i)}}
+async function lost(){if(joining)return;link(null);joining=true;$('connect').disabled=true;say('Connection lost. Reconnecting…');
+  try{await sleep(800);await retry(4,1000)}catch{say('Disconnected. Check that the light is plugged in.')}
+  joining=false;$('connect').disabled=false}
+function release(){                       // let go of the light: it accepts only one connection
+  const d=device;device=null;if(d){d.removeEventListener('gattserverdisconnected',lost);try{d.gatt.disconnect()}catch{}}}
+$('leave').onclick=()=>{release();link(null);say('Disconnected. Another device can connect now.')};
+$('connect').onclick=async()=>{
+  $('connect').disabled=joining=true;
+  try{if(!device){say('Choose “'+NAME+'” in the list.');
+      device=await navigator.bluetooth.requestDevice({filters:[{name:NAME}],optionalServices:[uuid('ffb0')]});
+      device.addEventListener('gattserverdisconnected',lost)}
+    say('Connecting…');await retry(3,700)}
+  catch(e){release();
+    say(e.name=='NotFoundError'?'No light chosen. If it isn’t listed, close other apps that control it.':'Couldn’t connect. Move closer and try again. ('+e.message+')')}
+  joining=false;$('connect').disabled=false};
+
+/* ---- controls ---- */
+// LED drive values to a screen color of about the same look
+function look(c){const w=c[3]/255;return c.slice(0,3).map((v,i)=>Math.round(255*Math.min(1,.16*(1-w)+.86*(v/255)**.45+w*[1,.96,.9][i])))}
+const css=(c,a=1)=>`rgba(${c.map(Math.round)},${a})`;
+function hsv(h){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(1-Math.max(0,Math.min(k,4-k,1))))};return[f(5),f(3),f(1),0]}
+for(const n in COLORS){const b=document.createElement('button');b.style.background=css(look(COLORS[n]));b.title=n;b.setAttribute('aria-label',n);b.dataset.v=COLORS[n];
+  b.onclick=()=>edit({type:COLOR,rgbw:COLORS[n]});$('colors').append(b)}
+$('colors').insertAdjacentHTML('beforeend','<label id="custom" title="Any color"><input type="color" id="pick" value="#ff8800" aria-label="Any color"></label>');
+EFFECTS.forEach(([n,kind,cs],i)=>{const b=document.createElement('button'),bar=document.createElement('i'),c=cs.map(x=>css(look(x)));b.textContent=n;
+  bar.style.background=kind=='fade'||kind=='breathe'?`linear-gradient(90deg,${c})`:kind=='jump'?`linear-gradient(90deg,${c.map((x,k)=>`${x} ${k*100/c.length}% ${(k+1)*100/c.length}%`)})`
+    :`repeating-linear-gradient(90deg,${c.map((x,k)=>`${x} ${k*24}px ${k*24+12}px,#0000 ${k*24+12}px ${k*24+24}px`)})`;
+  b.append(bar);b.onclick=()=>edit({fx:i,type:tab=='music'?SOUND:EFFECT});$('list').append(b)});
+$('power').onclick=()=>edit({},!ports[1].on);
+all('[data-port]').forEach(b=>b.onclick=()=>{port=+b.dataset.port;tab=tabOf(shown());draw()});
+all('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw()});
+for(const k of['bright','speed','sens'])$(k).oninput=e=>edit({[k]:+e.target.value});
+$('hue').oninput=e=>edit({type:COLOR,rgbw:hsv(+e.target.value)});
+$('pick').oninput=e=>{const n=parseInt(e.target.value.slice(1),16);edit({type:COLOR,rgbw:n==0xffffff?W:[n>>16,n>>8&255,n&255,0]})};
+
+function draw(){const p=shown(),press=(b,v)=>b.setAttribute('aria-pressed',v);
+  press($('power'),p.on);
+  all('[data-port]').forEach(b=>press(b,b.dataset.port==port));all('[data-tab]').forEach(b=>press(b,b.dataset.tab==tab));
+  $('color').hidden=tab!='color';$('effects').hidden=tab=='color';$('sensRow').hidden=$('hint').hidden=tab!='music';
+  for(const[k,max,unit]of[['bright',100,'%'],['speed',10,''],['sens',10,'']]){const e=$(k);e.value=p[k];$(k+'Out').value=p[k]+unit;
+    e.style.setProperty('--p',`calc(22px + (100% - 44px)*${(p[k]-1)/(max-1)})`)}
+  all('#colors button').forEach(b=>press(b,p.type==COLOR&&b.dataset.v==String(p.rgbw)));
+  all('#list button').forEach((b,i)=>press(b,tab==tabOf(p)&&i==p.fx));
+  document.documentElement.style.setProperty('--glow',css(look(p.type==COLOR?p.rgbw:EFFECTS[p.fx][2][0])))}
+
+/* ---- the fibers: a live preview of both ports ---- */
+const art=$('art'),g=art.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)');
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const strands=[2,1].flatMap(side=>Array.from({length:44},(_,i)=>({side,a:(i+.5)/44+(rnd()-.5)*.03,len:.42+.58*rnd()**.7,bend:rnd()-.5,size:.6+rnd()*.8,ph:rnd()*6.3})));
+const sprites={1:document.createElement('canvas'),2:document.createElement('canvas')};for(const s of[1,2])sprites[s].width=sprites[s].height=64;
+function now(p,t){                        // [screen color, level 0..1] of a port at time t (s)
+  const dim=.35+.65*(p.bright/100)**.6;if(!p.on)return[[90,96,110],0];
+  if(p.type==COLOR)return[look(p.rgbw),dim];
+  const[,kind,cs]=EFFECTS[p.fx],slow=(10-p.speed)/9;
+  if(p.type==SOUND)return[look(cs[Math.floor(t/1.2)%cs.length]),dim*(.45+.55*Math.abs(Math.sin(t*5.1)*Math.sin(t*2.3)))];
+  if(still.matches)return[look(cs[0]),dim];
+  const step=kind=='fade'||kind=='breathe'?.7+3*slow:kind=='flash'?.5+.6*slow:.33+1.35*slow,x=t/step,i=Math.floor(x),f=x-i,a=look(cs[i%cs.length]),b=look(cs[(i+1)%cs.length]);
+  if(kind=='fade')return[a.map((v,k)=>v+(b[k]-v)*f),dim];
+  if(kind=='breathe')return[a,dim*Math.sin(Math.PI*f)];
+  return[a,kind=='flash'&&f>.5?.04:dim]}
+function paint(ms){
+  const t=ms/1000,d=Math.min(devicePixelRatio||1,2),w=art.clientWidth,h=art.clientHeight;
+  if(art.width!=Math.round(w*d)||art.height!=Math.round(h*d)){art.width=Math.round(w*d);art.height=Math.round(h*d)}
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+  const lit={};for(const s of[1,2]){const[c,l]=lit[s]=now(ports[s],t),x=sprites[s].getContext('2d'),r=x.createRadialGradient(32,32,0,32,32,32);
+    r.addColorStop(0,'#fff');r.addColorStop(.12,css(c.map(v=>v+(255-v)*.5)));r.addColorStop(.28,css(c,.5));r.addColorStop(1,css(c,0));
+    x.clearRect(0,0,64,64);x.fillStyle=r;x.fillRect(0,0,64,64);lit[s]=[c,channel?l:l*.45]}
+  const by=h-34;g.lineWidth=1;g.globalCompositeOperation='lighter';
+  for(const s of strands){const[c,l]=lit[s.side],left=s.side==2,bx=w*(left?.2:.8)+(s.a-.5)*22,ang=Math.PI*(.93-.86*s.a),sway=still.matches?0:Math.sin(t*.5+s.ph)*3;
+    const dir=Math.cos(ang),room=Math.min(w*.36,(dir<0?bx:w-bx)-22),ex=bx+dir*s.len*room+sway,ey=by-12-Math.sin(ang)**.6*s.len*(h-64);
+    const cx=bx+(ex-bx)*.12,cy=by-(by-ey)*(.62+.2*s.bend),k=g.createLinearGradient(bx,by,ex,ey);
+    k.addColorStop(0,css(c,.10+.28*l));k.addColorStop(1,css(c,.05+.16*l));g.strokeStyle=k;g.beginPath();g.moveTo(bx,by);g.quadraticCurveTo(cx,cy,ex,ey);g.stroke();
+    if(l>0){const z=(16+26*l)*s.size;g.globalAlpha=Math.min(1,l*1.1);g.drawImage(sprites[s.side],ex-z/2,ey-z/2,z,z);g.globalAlpha=1}}
+  g.globalCompositeOperation='source-over';
+  for(const s of[2,1]){const x=w*(s==2?.2:.8),sel=channel&&(port==0||port==s);g.fillStyle='#2d323e';g.beginPath();g.roundRect?g.roundRect(x-22,by-6,44,30,7):g.rect(x-22,by-6,44,30);g.fill();
+    if(sel){g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.lineWidth=1}}
+  requestAnimationFrame(paint)}
+
+tab=tabOf(shown());draw();requestAnimationFrame(paint);
+function welcome(){
+  $('connect').hidden=!navigator.bluetooth;
+  if(navigator.bluetooth)return say('Plug in the light, then connect.');
+  say(/iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?'Safari can’t use Bluetooth. Open this page in the free Bluefy app.'
+    :isSecureContext?'This browser can’t use Bluetooth. Open this page in Chrome or Edge.':'Bluetooth only works from an https address.')}
+welcome();if(!navigator.bluetooth)setTimeout(welcome,1000);   // some browsers add Bluetooth after the page loads
+</script>
+</html>

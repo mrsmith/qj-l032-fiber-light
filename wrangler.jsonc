@@ -1,0 +1,6 @@
+{
+  // Static site only: Cloudflare serves ./web as it is, there is no server code.
+  "name": "qj-l032-fiber-light",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web" }
+}
