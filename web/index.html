@@ -49,6 +49,9 @@ input[type=range]::-moz-range-thumb{width:36px;height:36px;border:0;border-radiu
 #custom:focus-within{outline:2px solid #fff;outline-offset:3px}
 #custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 
+#keep{display:block;width:100%;min-height:48px;margin-top:18px;border-radius:16px;background:var(--key)}
+#keep:disabled{color:var(--soft);cursor:default}
+
 #effects{display:grid;gap:22px}
 #list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #list button{background:var(--key);border-radius:16px;padding:12px;min-height:72px;text-align:left;display:grid;gap:10px;align-content:space-between;font-size:15px;line-height:1.2}
@@ -74,6 +77,7 @@ input[type=range]::-moz-range-thumb{width:36px;height:36px;border:0;border-radiu
   <div id="color">
     <div id="colors"></div>
     <label><span>Hue</span><input type="range" id="hue" min="0" max="359" value="200"></label>
+    <button id="keep"></button>
   </div>
   <div id="effects">
     <p id="hint">Pick a pattern. The light follows the music with its own microphone, so play it near the light.</p>
@@ -102,16 +106,18 @@ let ports={1:fresh(),2:fresh()},port=0,tab='color';
 try{const s=JSON.parse(localStorage.fiberLight);if(s[1].rgbw&&s[2].rgbw)ports=s}catch{}
 const shown=()=>ports[port==2?2:1],tabOf=p=>p.type==COLOR?'color':p.type==SOUND?'music':'effects';
 
-/* ---- Bluetooth: every packet is 20 bytes and carries the complete state (see PROTOCOL.md) ---- */
+/* ---- Bluetooth: every packet is 20 bytes and carries the complete state (see docs/PROTOCOL.md) ---- */
 let device=null,channel=null,queue={},sending=false;
 function packet(p,n){const s=p.type==SOUND;
   return new Uint8Array([0xA5,p.on?255:0,p.type,p.fx,p.speed,...p.rgbw,p.bright,s?255:0,s?p.fx:0,p.sens,0,1,0,1,1,n,0])}
+function put(t){                          // queue the state of these ports; one packet if both are the same
+  if(JSON.stringify(ports[1])==JSON.stringify(ports[2]))queue={0:packet(ports[1],0)};
+  else{delete queue[0];for(const n of t)queue[n]=packet(ports[n],n)}}
 function edit(change,on=true){            // power always covers both ports: the light works that way
   const was=ports[1].on;let t=port?[port]:[1,2];
   for(const n of t)Object.assign(ports[n],JSON.parse(JSON.stringify(change)));
   ports[1].on=ports[2].on=on;if(was!=on||queue[0])t=[1,2];
-  if(JSON.stringify(ports[1])==JSON.stringify(ports[2]))queue={0:packet(ports[1],0)};
-  else{delete queue[0];for(const n of t)queue[n]=packet(ports[n],n)}
+  put(t);
   try{localStorage.fiberLight=JSON.stringify(ports)}catch{}
   draw();send()}
 async function send(){                    // newest packet per port, at most one every 100 ms
@@ -121,7 +127,7 @@ async function send(){                    // newest packet per port, at most one
   catch(e){say('The light didn’t get that: '+e.message)}finally{sending=false}}
 const say=t=>$('text').textContent=t;
 function link(c){channel=c;$('controls').disabled=!c;$('connect').hidden=!!c;$('power').hidden=$('leave').hidden=!c;if(c)say('Connected.')}
-async function join(){const s=await(await device.gatt.connect()).getPrimaryService(uuid('ffb0')),c=await s.getCharacteristic(uuid('ffb1'));queue={};link(c)}
+async function join(){const s=await(await device.gatt.connect()).getPrimaryService(uuid('ffb0')),c=await s.getCharacteristic(uuid('ffb1'));queue={};link(c);put([1,2]);send()}   // the light can't report its state, so make it match the app
 let joining=false;
 async function retry(times,wait){for(let i=1;;i++)try{return await join()}catch(e){if(i==times)throw e;await sleep(wait*i)}}
 async function lost(){if(joining)return;link(null);joining=true;$('connect').disabled=true;say('Connection lost. Reconnecting…');
@@ -145,9 +151,16 @@ $('connect').onclick=async()=>{
 function look(c){const w=c[3]/255;return c.slice(0,3).map((v,i)=>Math.round(255*Math.min(1,.16*(1-w)+.86*(v/255)**.45+w*[1,.96,.9][i])))}
 const css=(c,a=1)=>`rgba(${c.map(Math.round)},${a})`;
 function hsv(h){const f=n=>{const k=(n+h/60)%6;return Math.round(255*(1-Math.max(0,Math.min(k,4-k,1))))};return[f(5),f(3),f(1),0]}
-for(const n in COLORS){const b=document.createElement('button');b.style.background=css(look(COLORS[n]));b.title=n;b.setAttribute('aria-label',n);b.dataset.v=COLORS[n];
-  b.onclick=()=>edit({type:COLOR,rgbw:COLORS[n]});$('colors').append(b)}
+function swatch(n,c){const b=document.createElement('button');b.style.background=css(look(c));b.title=n;b.setAttribute('aria-label',n);b.dataset.v=c;
+  b.onclick=()=>edit({type:COLOR,rgbw:c});$('colors').append(b);return b}
+for(const n in COLORS)swatch(n,COLORS[n]);
 $('colors').insertAdjacentHTML('beforeend','<label id="custom" title="Any color"><input type="color" id="pick" value="#ff8800" aria-label="Any color"></label>');
+let saved=[];const SLOTS=6,same=c=>String(c)==String(shown().rgbw);
+try{const s=JSON.parse(localStorage.fiberColors);if(s.every(c=>c.length==4&&c.every(v=>v>=0&&v<=255)))saved=s.slice(0,SLOTS)}catch{}
+function showSaved(){all('#colors .saved').forEach(b=>b.remove());saved.forEach((c,i)=>swatch('Saved color '+(i+1),c).className='saved')}
+$('keep').onclick=()=>{saved=saved.some(same)?saved.filter(c=>!same(c)):[...saved,[...shown().rgbw]];
+  try{localStorage.fiberColors=JSON.stringify(saved)}catch{}showSaved();draw()};
+showSaved();
 EFFECTS.forEach(([n,kind,cs],i)=>{const b=document.createElement('button'),bar=document.createElement('i'),c=cs.map(x=>css(look(x)));b.textContent=n;
   bar.style.background=kind=='fade'||kind=='breathe'?`linear-gradient(90deg,${c})`:kind=='jump'?`linear-gradient(90deg,${c.map((x,k)=>`${x} ${k*100/c.length}% ${(k+1)*100/c.length}%`)})`
     :`repeating-linear-gradient(90deg,${c.map((x,k)=>`${x} ${k*24}px ${k*24+12}px,#0000 ${k*24+12}px ${k*24+24}px`)})`;
@@ -166,6 +179,9 @@ function draw(){const p=shown(),press=(b,v)=>b.setAttribute('aria-pressed',v);
   for(const[k,max,unit]of[['bright',100,'%'],['speed',10,''],['sens',10,'']]){const e=$(k);e.value=p[k];$(k+'Out').value=p[k]+unit;
     e.style.setProperty('--p',`calc(22px + (100% - 44px)*${(p[k]-1)/(max-1)})`)}
   all('#colors button').forEach(b=>press(b,p.type==COLOR&&b.dataset.v==String(p.rgbw)));
+  const mine=saved.some(same),full=saved.length>=SLOTS&&!mine;
+  $('keep').hidden=p.type!=COLOR||Object.values(COLORS).some(same);$('keep').disabled=full;
+  $('keep').textContent=mine?'Remove saved color':full?'All '+SLOTS+' color slots are used':'Save this color';
   all('#list button').forEach((b,i)=>press(b,tab==tabOf(p)&&i==p.fx));
   document.documentElement.style.setProperty('--glow',css(look(p.type==COLOR?p.rgbw:EFFECTS[p.fx][2][0])))}
 
