@@ -4,7 +4,7 @@
 # ///
 """Control a "My smartLED" (com.leguangqi.smartled) fiber-optic light engine over BLE.
 
-Exact values; press.py has named keys. What was tested is marked in ../PROTOCOL.md.
+Exact values; press.py has named keys. What was tested is marked in ../docs/PROTOCOL.md.
 Run with --dry-run to print the packet without touching Bluetooth.
 
   uv run smartled.py scan

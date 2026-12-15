@@ -5,7 +5,7 @@ sold on AliExpress. It is a static web page: no app, account, server or tracking
 
 **Open it: <https://mrsmith.github.io/qj-l032-fiber-light/>**
 
-<img src="docs/screenshot.png" width="320" alt="The remote, with the left fiber port set to cyan and the right to magenta">
+<img src="docs/images/screenshot.png" width="320" alt="The remote, with the left fiber port set to cyan and the right to magenta">
 
 It sets power, brightness, color, the 20 built-in effects and music mode (the light has its own microphone),
 for both ports together or each on its own.
@@ -56,11 +56,11 @@ uv run press.py on red bright+       # named keys; "press.py keys" lists them
 uv run smartled.py color ff8800      # exact values; "smartled.py -h" lists the commands
 ```
 
-## How it works
+## Documentation
 
-[PROTOCOL.md](PROTOCOL.md) describes the 20-byte Bluetooth packet, what was confirmed on the light, and its
-separate radio receiver for the original remote.
-[mysmartled-ha](https://github.com/chalimov/mysmartled-ha) documents the same family of lights for Home Assistant.
+* [Bluetooth protocol](docs/PROTOCOL.md): the 20-byte packet, the effects and what was tested.
+* [Hardware](docs/HARDWARE.md): photos of the inside, the parts, and the receiver for the original RF remote.
+* [mysmartled-ha](https://github.com/chalimov/mysmartled-ha): another project, for Home Assistant.
 
 This project is not affiliated with the manufacturer.
 
