@@ -3,6 +3,8 @@
 A Bluetooth remote for the **QJ-L032** "LED Light Engine", a 32 W, 12 V, two-port RGBW fiber-optic light
 sold on AliExpress. It is a static web page: no app, account, server or tracking.
 
+**Open it: <https://mrsmith.github.io/qj-l032-fiber-light/>**
+
 <img src="docs/screenshot.png" width="320" alt="The remote, with the left fiber port set to cyan and the right to magenta">
 
 It sets power, brightness, color, the 20 built-in effects and music mode (the light has its own microphone),
@@ -26,7 +28,7 @@ Other lights with the same Bluetooth name may work too. Only the QJ-L032 has bee
 | Mac, Windows, Android | Chrome or Edge |
 | iPhone, iPad | [Bluefy](https://apps.apple.com/app/id1492822055) (Safari has no Web Bluetooth) |
 
-Open the page, press **Connect** and choose `YX_LED fiber light`. The light accepts one connection at a time,
+Open [the page](https://mrsmith.github.io/qj-l032-fiber-light/), press **Connect** and choose `YX_LED fiber light`. The light accepts one connection at a time,
 so close the phone app first, and press **Disconnect** to free it for another device. The page shows the last settings
 it sent, because the light does not report its state. The light has no password: anyone in Bluetooth range can control it.
 
@@ -36,17 +38,13 @@ To try it on your own computer, run this and open <http://localhost:8034>:
 python3 -m http.server 8034 --bind 127.0.0.1 --directory web
 ```
 
-## Publish it on Cloudflare
+## Publish your own copy
 
-The site is the `web` folder and has no build step. Web Bluetooth needs https, which Cloudflare provides.
+The site is the `web` folder and has no build step. Web Bluetooth needs https, which both of these provide.
 
-```
-npx wrangler deploy
-```
-
-Wrangler needs Node 22.19 or newer. With an older Node, use `npx -p node@22 -p wrangler@latest wrangler deploy`.
-
-Or connect this repository in the Cloudflare dashboard, with no build command and `npx wrangler deploy` as the deploy command.
+* **GitHub Pages:** fork the repository and set Settings → Pages → Source to "GitHub Actions". Every change to `web` is
+  then published by [pages.yml](.github/workflows/pages.yml).
+* **Cloudflare:** run `npx wrangler deploy` (Node 22.19 or newer).
 
 ## Command line (optional)
 
