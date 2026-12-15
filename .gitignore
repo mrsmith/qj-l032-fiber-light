@@ -5,3 +5,6 @@ __pycache__/
 .wrangler/
 node_modules/
 .DS_Store
+
+# Third-party documents, not ours to republish
+reference/

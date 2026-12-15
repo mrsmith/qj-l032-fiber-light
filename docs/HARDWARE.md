@@ -55,10 +55,14 @@ lists QJ-L032 as a model with the same circuit and software. To read it, enter g
 | Maker | Guangzhou Qijing Lighting Technology Co., Ltd. |
 | Frequency | 433.95 MHz, one channel, ASK (on/off keying) |
 | Battery | 3 V, CR2025 |
+| Chip | `STX655M`, 16 pins |
+| Crystal | 13.560 MHz; times 32 is 433.92 MHz (*inferred*) |
+| Board | `TX4K28F_2202_005_V2`, antenna is a trace on the board |
 | Signal | 24 pulses, each 0.4 ms or 1.2 ms, repeating every 49.2 ms |
 
 The pulses look like the common fixed-code format of EV1527 and PT2262 remotes (*inferred*). The code for each key is not
 known, nor whether the light accepts any remote of this type or only its own. The manual in the filing has no pairing step.
+The filing's photos show no pairing button or code switches on the remote.
 
 Keys in that manual: on, off, speed/brightness/sensitivity up and down, red, green, blue, white, 12 more colors, 3- and
 7-color jump, 3- and 7-color fade, breathe, flash, music on, music off. Remotes sold with the 32 W light may differ.
